@@ -72,7 +72,7 @@ Global options (`--app`, `--width`, `--height`, `--zoom`, `--output_dir`, `--sub
 BROSH_CDP_URL=http://127.0.0.1:9222 brosh shot "https://example.com"
 ```
 
-For hosted Chrome, configure `BROSH_CDP_URL` with the complete browser-level WebSocket URL. For example, [create a CDP link for a Cloudbrowser virtual browser](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation), keep it private, then run `brosh shot`. Each capture uses a new browser context. If Brosh cannot connect to the configured browser, it fails the capture without starting another browser.
+Explicit CDP captures require Playwright 1.60 or newer. For hosted Chrome, configure `BROSH_CDP_URL` with the complete browser-level `wss://` URL. For example, [create a CDP link for a Cloudbrowser virtual browser](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation), keep it private, then run `brosh shot`. Each capture uses a new browser context and leaves existing tabs open. An unavailable or invalid endpoint stops the capture.
 
 ## Python API
 

@@ -172,14 +172,24 @@ class TestBrowserManager:
         mock_context.new_page.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_explicit_browser_endpoint_is_passed_unchanged(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A capture uses the issued browser socket and an isolated new context."""
-        endpoint = "wss://chrome.example.test/lease/demo?ticket=synthetic"
+    @pytest.mark.parametrize(
+        "endpoint",
+        [
+            "http://127.0.0.1:9222",
+            "ws://[::1]:9222/devtools/browser/id",
+            "https://chrome.example.test/discovery?ticket=synthetic",
+            "wss://chrome.example.test/lease/demo?ticket=synthetic",
+        ],
+    )
+    async def test_explicit_browser_endpoint_is_passed_unchanged(
+        self, endpoint: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Capture isolates its context and preserves the browser endpoint and defaults."""
         monkeypatch.setenv("BROSH_CDP_URL", endpoint)
         manager = BrowserManager()
         playwright = AsyncMock()
         browser, context, page = await manager.get_browser_instance(playwright, "chrome", 640, 480, 100)
-        playwright.chromium.connect_over_cdp.assert_awaited_once_with(endpoint, timeout=30_000)
+        playwright.chromium.connect_over_cdp.assert_awaited_once_with(endpoint, timeout=30_000, no_defaults=True)
         browser.new_context.assert_awaited_once_with(viewport={"width": 640, "height": 480})
         context.new_page.assert_awaited_once_with()
         assert page is context.new_page.return_value
@@ -197,6 +207,29 @@ class TestBrowserManager:
             await manager.get_browser_instance(playwright, "chrome", 640, 480, 100)
         assert "synthetic" not in str(error.value)
         manager.launch_browser_and_connect.assert_not_called()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("endpoint", ["http://chrome.example.test:9222", "ws://192.0.2.1/devtools/browser/id"])
+    async def test_explicit_plaintext_remote_endpoint_is_rejected(
+        self, endpoint: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Plaintext is only available for loopback debugging endpoints."""
+        monkeypatch.setenv("BROSH_CDP_URL", endpoint)
+        playwright = AsyncMock()
+        with pytest.raises(ValueError, match="HTTPS or WSS for non-loopback"):
+            await BrowserManager().get_browser_instance(playwright, "chrome", 640, 480, 100)
+        playwright.chromium.connect_over_cdp.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_explicit_endpoint_requires_no_defaults_support(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Older Playwright installations can still use local auto-detection."""
+        monkeypatch.setenv("BROSH_CDP_URL", "wss://chrome.example.test/lease/demo")
+        playwright = AsyncMock()
+        with patch("brosh.browser.signature") as mock_signature:
+            mock_signature.return_value.parameters = {"endpoint_url": None}
+            with pytest.raises(RuntimeError, match=r"Playwright 1\.60 or newer"):
+                await BrowserManager().get_browser_instance(playwright, "chrome", 640, 480, 100)
+        playwright.chromium.connect_over_cdp.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_get_browser_instance_firefox(self) -> None:

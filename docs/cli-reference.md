@@ -68,13 +68,13 @@ brosh [GLOBAL_OPTIONS] shot URL [SHOT_OPTIONS]
 
 ### Capture with an external Chromium browser
 
-Set `BROSH_CDP_URL` to use an already-running Chromium browser for a screenshot. For local Chrome, provide its HTTP discovery URL:
+Set `BROSH_CDP_URL` to use an already-running Chromium browser for a screenshot. This requires Playwright 1.60 or newer. For local Chrome, provide its HTTP discovery URL:
 
 ```bash
 BROSH_CDP_URL=http://127.0.0.1:9222 brosh shot "https://example.com"
 ```
 
-For a hosted browser, set `BROSH_CDP_URL` through your environment or secret configuration to the complete browser-level `wss://` URL it issues. Keep any path and query credentials private. Then run `brosh shot` as usual.
+For a hosted browser, set `BROSH_CDP_URL` through your environment or secret configuration to the complete browser-level `wss://` URL it issues. Keep any path and query credentials private. Use HTTPS for off-device HTTP discovery endpoints. Plain HTTP and WS addresses are supported for loopback. Then run `brosh shot` as usual.
 
 Brosh opens a new context for each capture and closes it when done. Existing tabs and their cookies stay with the browser owner. If the configured endpoint fails, the capture fails without launching a local browser. For a Python or MCP capture, set the variable in the process that runs Brosh. `run` and `quit` are for local browsers.
 

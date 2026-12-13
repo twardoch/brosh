@@ -9,12 +9,16 @@ import platform
 import shutil
 import subprocess
 from contextlib import suppress
+from inspect import signature
+from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from loguru import logger
-from playwright.async_api import Browser, BrowserContext, Page, Playwright
+from playwright.async_api import Browser, BrowserContext, BrowserType, Page, Playwright
 from playwright.async_api import Error as PlaywrightError
+
+CDP_URL_ENV = "BROSH_CDP_URL"
 
 # Default screen dimensions if detection fails
 DEFAULT_FALLBACK_WIDTH = 1440
@@ -129,7 +133,7 @@ class BrowserManager:
         # Default fallback for unknown systems or errors
         return DEFAULT_FALLBACK_WIDTH, DEFAULT_FALLBACK_HEIGHT  # Common laptop logical resolution
 
-    def get_browser_name(self, app: str = "") -> str:
+    def get_browser_name(self, app: str = "", *, for_capture: bool = False) -> str:
         """Determine browser name from app parameter or OS default.
 
         Priority order: Chrome > Edge > Safari (macOS only)
@@ -137,6 +141,7 @@ class BrowserManager:
 
         Args:
             app: User-specified browser preference
+            for_capture: Prefer Chromium for a configured capture endpoint.
 
         Returns:
             Browser name compatible with Playwright
@@ -154,7 +159,7 @@ class BrowserManager:
             if "safari" in app_lower and platform.system() == "Darwin":
                 return "safari"
 
-        if "BROSH_CDP_URL" in os.environ:
+        if for_capture and CDP_URL_ENV in os.environ:
             return "chrome"
 
         # Auto-detect available browser in priority order
@@ -236,9 +241,8 @@ class BrowserManager:
     async def get_browser_instance(self, playwright, browser_name: str, width: int, height: int, zoom: int) -> tuple:
         """Get browser instance, connecting to user's actual browser.
 
-        This method tries to connect to the user's existing browser in
-        debug mode. If that fails, it will attempt to restart the browser
-        in debug mode.
+        A configured endpoint is used exclusively. Local auto-detection
+        may start a browser in debug mode when local attachment fails.
 
         Args:
             playwright: Playwright instance
@@ -256,7 +260,7 @@ class BrowserManager:
         Used in:
         - tool.py
         """
-        cdp_url = os.environ.get("BROSH_CDP_URL")
+        cdp_url = os.environ.get(CDP_URL_ENV)
         if cdp_url is not None:
             browser = await self._connect_explicit_cdp(playwright, browser_name, cdp_url)
             try:
@@ -346,16 +350,31 @@ class BrowserManager:
         cdp_url = cdp_url.strip()
         try:
             parsed = urlsplit(cdp_url)
-            valid = parsed.scheme in ("http", "https", "ws", "wss") and parsed.hostname and not parsed.fragment
+            hostname = parsed.hostname
         except ValueError:
-            valid = False
+            msg = "BROSH_CDP_URL must be a valid browser endpoint URL."
+            raise ValueError(msg) from None
 
-        if not valid:
+        if not hostname or parsed.scheme not in ("http", "https", "ws", "wss") or parsed.fragment:
             msg = "BROSH_CDP_URL must be an HTTP(S) discovery URL or a browser-level WS(S) URL."
             raise ValueError(msg)
 
+        if parsed.scheme in ("http", "ws"):
+            loopback = hostname == "localhost"
+            with suppress(ValueError):
+                loopback = ip_address(hostname).is_loopback
+            if not loopback:
+                msg = "BROSH_CDP_URL requires HTTPS or WSS for non-loopback hosts."
+                raise ValueError(msg)
+
+        if "no_defaults" not in signature(BrowserType.connect_over_cdp).parameters:
+            msg = "BROSH_CDP_URL requires Playwright 1.60 or newer."
+            raise RuntimeError(msg)
+
         try:
-            return await playwright.chromium.connect_over_cdp(cdp_url, timeout=self.connection_timeout * 1000)
+            return await playwright.chromium.connect_over_cdp(
+                cdp_url, timeout=self.connection_timeout * 1000, no_defaults=True
+            )
         except PlaywrightError:
             msg = "Could not connect to the Chromium browser configured by BROSH_CDP_URL."
             # Playwright's error can contain a credential-bearing endpoint.

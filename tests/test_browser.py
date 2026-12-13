@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from playwright.async_api import Error as PlaywrightError
 
 from brosh.browser import BrowserManager
 
@@ -169,6 +170,33 @@ class TestBrowserManager:
         mock_playwright.chromium.connect_over_cdp.assert_called_once()
         mock_browser.new_context.assert_called_once()
         mock_context.new_page.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_explicit_browser_endpoint_is_passed_unchanged(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A capture uses the issued browser socket and an isolated new context."""
+        endpoint = "wss://chrome.example.test/lease/demo?ticket=synthetic"
+        monkeypatch.setenv("BROSH_CDP_URL", endpoint)
+        manager = BrowserManager()
+        playwright = AsyncMock()
+        browser, context, page = await manager.get_browser_instance(playwright, "chrome", 640, 480, 100)
+        playwright.chromium.connect_over_cdp.assert_awaited_once_with(endpoint, timeout=30_000)
+        browser.new_context.assert_awaited_once_with(viewport={"width": 640, "height": 480})
+        context.new_page.assert_awaited_once_with()
+        assert page is context.new_page.return_value
+
+    @pytest.mark.asyncio
+    async def test_explicit_browser_failure_does_not_launch_local_chrome(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A rejected connection fails without falling back or exposing credentials."""
+        endpoint = "wss://chrome.example.test/lease/demo?ticket=synthetic"
+        monkeypatch.setenv("BROSH_CDP_URL", endpoint)
+        manager = BrowserManager()
+        playwright = AsyncMock()
+        playwright.chromium.connect_over_cdp.side_effect = PlaywrightError(endpoint)
+        manager.launch_browser_and_connect = AsyncMock()
+        with pytest.raises(RuntimeError, match="BROSH_CDP_URL") as error:
+            await manager.get_browser_instance(playwright, "chrome", 640, 480, 100)
+        assert "synthetic" not in str(error.value)
+        manager.launch_browser_and_connect.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_get_browser_instance_firefox(self) -> None:

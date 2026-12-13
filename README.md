@@ -66,6 +66,14 @@ brosh --app chrome quit
 
 Global options (`--app`, `--width`, `--height`, `--zoom`, `--output_dir`, `--subdirs`, `--verbose`, `--json`) go *before* the command; command options go after. Full option tables: [CLI Reference](https://twardoch.github.io/brosh/cli-reference).
 
+### Capture with an external Chromium browser
+
+```bash
+BROSH_CDP_URL=http://127.0.0.1:9222 brosh shot "https://example.com"
+```
+
+For hosted Chrome, configure `BROSH_CDP_URL` with the complete browser-level WebSocket URL. For example, [create a CDP link for a Cloudbrowser virtual browser](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation), keep it private, then run `brosh shot`. Each capture uses a new browser context. If Brosh cannot connect to the configured browser, it fails the capture without starting another browser.
+
 ## Python API
 
 ```python

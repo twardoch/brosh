@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.gitignore` now covers real project cruft (`.venv/`, coverage output, `llms.txt`, assistant scratch dirs).
 
 #### Added
+- `BROSH_CDP_URL` can select an existing local or hosted Chromium browser for captures.
 - Jekyll + Just-the-Docs site under `docs/` (installation, usage, CLI reference, Python API, MCP server, architecture, output).
 - Type annotations across `api.py`, `cli.py`, `mcp.py`, `image.py`; `mypy src/brosh` is clean.
 - Tests for the browser-free logic: `test_image.py`, `test_texthtml.py`, `test_mcp.py`. Coverage rose from 44% to ~62% (94 tests). Browser-driving modules stay uncovered in CI, which has no Chrome; the coverage floor is set to 60% to match.

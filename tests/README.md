@@ -136,11 +136,11 @@ Tests are configured for continuous integration:
 When adding new tests:
 
 1. Follow the existing naming conventions (`test_*.py`)
-2. Use appropriate fixtures from `conftest.py`
-3. Mock external dependencies
-4. Test both success and error cases
-5. Add docstrings explaining what each test validates
-6. Use appropriate test markers if needed
+1. Use appropriate fixtures from `conftest.py`
+1. Mock external dependencies
+1. Test both success and error cases
+1. Add docstrings explaining what each test validates
+1. Use appropriate test markers if needed
 
 ### Test Naming
 
@@ -177,9 +177,9 @@ class TestFeature:
 ### Common Issues
 
 1. **Import Errors**: Ensure the package is installed in development mode
-2. **Async Test Failures**: Make sure pytest-asyncio is installed
-3. **Coverage Issues**: Check that the source paths are correct
-4. **Mock Failures**: Verify mock patches target the correct module paths
+1. **Async Test Failures**: Make sure pytest-asyncio is installed
+1. **Coverage Issues**: Check that the source paths are correct
+1. **Mock Failures**: Verify mock patches target the correct module paths
 
 ### Debug Mode
 

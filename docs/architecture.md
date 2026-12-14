@@ -10,14 +10,14 @@ Brosh is a modular Python package under `src/brosh/`. Understanding its shape he
 ## How a capture flows
 
 1. **`__main__.py` / `cli.py`** — `__main__.py` is the CLI entry point. `cli.py` defines `BrowserScreenshotCLI` (built with `python-fire`), which parses arguments and maps commands (`run`, `quit`, `shot`, `mcp`) to methods, mostly delegating to `api.py`.
-2. **`api.py`** — the public interface. `capture_webpage` (sync wrapper) and `capture_webpage_async` (core async logic) validate parameters into a `CaptureConfig` (from `models.py`) and drive `BrowserScreenshotTool`. Convenience functions like `capture_full_page` live here too.
-3. **`tool.py`** — `BrowserScreenshotTool` orchestrates the whole job: sets up output directories, determines screen dimensions, initializes Playwright, gets a page via `BrowserManager`, gets frames via `CaptureManager`, processes them (scaling, format conversion, saving), and cleans up.
-4. **`browser.py`** — `BrowserManager` detects available browsers (Chrome, Edge, Safari) and their paths, gets screen dimensions (with Retina handling on macOS), and launches or connects to a browser in debug mode via Playwright's `connect_over_cdp` (Chromium) or `launch` (WebKit). Debug ports default to Chrome 9222, Edge 9223, Safari 9225.
-5. **`capture.py`** — `CaptureManager` navigates to the URL, handles `from_selector`, calculates scroll positions from `scroll_step` and viewport height, and loops: scroll, wait for content to settle, screenshot, invoke `DOMProcessor` for HTML/text/selector, and store as a `CaptureFrame`.
-6. **`texthtml.py`** — `DOMProcessor` extracts DOM content: `extract_visible_content()` gets fully visible elements' HTML and converts to Markdown via `html2text`, determining an `active_selector`; `get_section_id()` finds a semantic ID (e.g. from a nearby header); `compress_html()` minifies HTML.
-7. **`image.py`** — `ImageProcessor` handles image work in memory with Pillow and `pyoxipng`: PNG optimization, downsampling, PNG-to-JPG conversion (with transparency handling), and APNG assembly from multiple frames.
-8. **`models.py`** — Pydantic models and enums: `ImageFormat` (PNG/JPG/APNG with MIME/extension helpers), `CaptureConfig` (job settings plus validation), `CaptureFrame` (one captured frame's data), and `MCPTextContent`/`MCPImageContent`/`MCPToolResult` for MCP data exchange.
-9. **`mcp.py`** — the MCP server, built with `FastMCP`. Defines the async `see_webpage` tool, mirroring `capture_webpage_async`'s signature, and formats results into `MCPToolResult`, tailoring output via the `fetch_*` flags. Also hosts the `brosh-mcp` script entry point.
+1. **`api.py`** — the public interface. `capture_webpage` (sync wrapper) and `capture_webpage_async` (core async logic) validate parameters into a `CaptureConfig` (from `models.py`) and drive `BrowserScreenshotTool`. Convenience functions like `capture_full_page` live here too.
+1. **`tool.py`** — `BrowserScreenshotTool` orchestrates the whole job: sets up output directories, determines screen dimensions, initializes Playwright, gets a page via `BrowserManager`, gets frames via `CaptureManager`, processes them (scaling, format conversion, saving), and cleans up.
+1. **`browser.py`** — `BrowserManager` detects available browsers (Chrome, Edge, Safari) and their paths, gets screen dimensions (with Retina handling on macOS), and launches or connects to a browser in debug mode via Playwright's `connect_over_cdp` (Chromium) or `launch` (WebKit). Debug ports default to Chrome 9222, Edge 9223, Safari 9225.
+1. **`capture.py`** — `CaptureManager` navigates to the URL, handles `from_selector`, calculates scroll positions from `scroll_step` and viewport height, and loops: scroll, wait for content to settle, screenshot, invoke `DOMProcessor` for HTML/text/selector, and store as a `CaptureFrame`.
+1. **`texthtml.py`** — `DOMProcessor` extracts DOM content: `extract_visible_content()` gets fully visible elements' HTML and converts to Markdown via `html2text`, determining an `active_selector`; `get_section_id()` finds a semantic ID (e.g. from a nearby header); `compress_html()` minifies HTML.
+1. **`image.py`** — `ImageProcessor` handles image work in memory with Pillow and `pyoxipng`: PNG optimization, downsampling, PNG-to-JPG conversion (with transparency handling), and APNG assembly from multiple frames.
+1. **`models.py`** — Pydantic models and enums: `ImageFormat` (PNG/JPG/APNG with MIME/extension helpers), `CaptureConfig` (job settings plus validation), `CaptureFrame` (one captured frame's data), and `MCPTextContent`/`MCPImageContent`/`MCPToolResult` for MCP data exchange.
+1. **`mcp.py`** — the MCP server, built with `FastMCP`. Defines the async `see_webpage` tool, mirroring `capture_webpage_async`'s signature, and formats results into `MCPToolResult`, tailoring output via the `fetch_*` flags. Also hosts the `brosh-mcp` script entry point.
 
 ## Key components
 
@@ -40,8 +40,8 @@ Brosh is a modular Python package under `src/brosh/`. Understanding its shape he
 ## Core business rules
 
 1. **Screenshot organization** — files can go into domain-based subdirectories (`--subdirs`); filenames encode domain, timestamp, scroll percentage, and section ID for findability. `scroll_step` (10-200% of viewport height) controls capture overlap.
-2. **Browser constraints** — Safari is macOS-only; Firefox isn't supported; each browser type gets a fixed debug port.
-3. **Content processing** — scroll step is percentage-of-viewport based; filenames are section-aware; waits handle dynamic content; text is extracted as Markdown automatically, HTML extraction is opt-in.
+1. **Browser constraints** — Safari is macOS-only; Firefox isn't supported; each browser type gets a fixed debug port.
+1. **Content processing** — scroll step is percentage-of-viewport based; filenames are section-aware; waits handle dynamic content; text is extracted as Markdown automatically, HTML extraction is opt-in.
 
 ## Data models (`models.py`)
 

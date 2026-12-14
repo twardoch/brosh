@@ -3,11 +3,13 @@
 ## Future Enhancements
 
 ### Performance Optimization
+
 - Implement concurrent screenshot capture for multi-frame operations
 - Add caching mechanism for repeated captures of the same URL
 - Optimize image processing pipeline for faster conversions
 
 ### Feature Additions
+
 - Add support for custom user agents
 - Implement proxy support for captures
 - Add watermark/annotation capabilities
@@ -15,6 +17,7 @@
 - Add PDF export format option
 
 ### Code Quality Improvements
+
 - Add browser-mocked integration tests for `capture.py` and `tool.py` (see TODO.md)
 - Improve error messages and user feedback
 - Add performance benchmarks
@@ -24,6 +27,7 @@
 > `get_screen_dimensions` fixed.
 
 ### Documentation
+
 - Create video tutorials for common use cases
 
 > Done in the 2026 modernization pass: Jekyll docs site under `docs/` covering
@@ -31,6 +35,7 @@
 > output; README trimmed and refocused.
 
 ### Platform Support
+
 - Add Firefox browser support
 - Investigate headless mode optimizations
 - Add Linux-specific installation instructions

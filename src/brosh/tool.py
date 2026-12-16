@@ -87,7 +87,11 @@ class BrowserScreenshotTool:
         async with async_playwright() as p:
             # Get browser instance
             browser, context, page = await self.browser_manager.get_browser_instance(
-                p, self.browser_manager.get_browser_name(config.app), config.width, config.height, config.zoom
+                p,
+                self.browser_manager.get_browser_name(config.app, for_capture=True),
+                config.width,
+                config.height,
+                config.zoom,
             )
 
             try:

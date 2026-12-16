@@ -5,6 +5,7 @@
 
 import inspect
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -19,7 +20,7 @@ from loguru import logger
 from .api import capture_webpage
 
 # Removed unused ImageFormat import: from .models import ImageFormat
-from .browser import DEFAULT_FALLBACK_HEIGHT, DEFAULT_FALLBACK_WIDTH, BrowserManager
+from .browser import CDP_URL_ENV, DEFAULT_FALLBACK_HEIGHT, DEFAULT_FALLBACK_WIDTH, BrowserManager
 from .tool import dflt_output_folder
 
 # Timeout for checking if browser is running via HTTP
@@ -223,8 +224,8 @@ class BrowserScreenshotCLI:
             Screenshot results (dict or JSON string based on --json flag)
 
         """
-        # Ensure browser is running in debug mode
-        self.run(force_run=False)
+        if CDP_URL_ENV not in os.environ:
+            self.run(force_run=False)
 
         # Merge global CLI options with command-specific options
         merged_kwargs = {
@@ -271,11 +272,11 @@ class BrowserScreenshotCLI:
     def mcp(self) -> None:
         """Run MCP server for browser screenshots.
 
-        Automatically ensures browser is running in debug mode.
+        Starts a debug browser when using local auto-detection.
 
         """
-        # Ensure browser is running in debug mode
-        self.run(force_run=False)
+        if CDP_URL_ENV not in os.environ:
+            self.run(force_run=False)
 
         # Import and run MCP server
         from .mcp import run_mcp_server

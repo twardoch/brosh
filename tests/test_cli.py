@@ -104,18 +104,27 @@ class TestBrowserScreenshotCLI:
             assert "Started chrome" in result
             mock_popen.assert_called_once()
 
+    @patch.object(BrowserScreenshotCLI, "run")
     @patch("brosh.cli.capture_webpage")
-    def test_cli_capture_basic(self, mock_capture: MagicMock, temp_output_dir: Path) -> None:
+    def test_cli_capture_basic(
+        self, mock_capture: MagicMock, mock_run: MagicMock, temp_output_dir: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Test basic capture functionality."""
+        monkeypatch.delenv("BROSH_CDP_URL", raising=False)
         mock_capture.return_value = {str(temp_output_dir / "test.png"): {"selector": "body", "text": "..."}}
         cli = BrowserScreenshotCLI(output_dir=str(temp_output_dir))
         result = cli.shot("http://example.com")
         assert result
         mock_capture.assert_called_once()
+        mock_run.assert_called_once_with(force_run=False)
 
+    @patch.object(BrowserScreenshotCLI, "run")
     @patch("brosh.cli.capture_webpage")
-    def test_cli_with_different_browsers(self, mock_capture: MagicMock, temp_output_dir: Path) -> None:
+    def test_cli_with_different_browsers(
+        self, mock_capture: MagicMock, mock_run: MagicMock, temp_output_dir: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Test CLI with different browser selections."""
+        monkeypatch.delenv("BROSH_CDP_URL", raising=False)
         for browser in ["chrome", "edge", "safari"]:
             cli = BrowserScreenshotCLI(app=browser, output_dir=str(temp_output_dir))
             cli.shot("http://example.com")
@@ -123,6 +132,50 @@ class TestBrowserScreenshotCLI:
             if "app" in mock_capture.call_args.kwargs:
                 assert mock_capture.call_args.kwargs["app"] == browser
             mock_capture.reset_mock()
+        assert mock_run.call_count == 3
+
+    @pytest.mark.parametrize("endpoint", ["wss://chrome.example.test/lease/demo", ""])
+    def test_cli_explicit_capture_failure_skips_local_startup(
+        self, endpoint: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An explicitly configured but invalid endpoint also prevents a local launch."""
+        monkeypatch.setenv("BROSH_CDP_URL", endpoint)
+        cli = BrowserScreenshotCLI()
+        with (
+            patch.object(cli, "run") as mock_run,
+            patch("brosh.cli.capture_webpage", side_effect=RuntimeError("explicit CDP failure")) as mock_capture,
+            pytest.raises(RuntimeError, match="explicit CDP failure"),
+        ):
+            cli.shot("https://example.test/")
+        mock_run.assert_not_called()
+        mock_capture.assert_called_once()
+
+    @pytest.mark.parametrize("endpoint", ["wss://chrome.example.test/lease/demo", ""])
+    def test_cli_explicit_mcp_skips_local_startup(self, endpoint: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The MCP server starts directly when captures use explicit attachment."""
+        monkeypatch.setenv("BROSH_CDP_URL", endpoint)
+        cli = BrowserScreenshotCLI()
+        with patch.object(cli, "run") as mock_run, patch("brosh.mcp.run_mcp_server") as mock_server:
+            cli.mcp()
+        mock_run.assert_not_called()
+        mock_server.assert_called_once_with()
+
+    def test_cli_local_commands_ignore_explicit_capture_endpoint(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Explicit attachment cannot change the locally auto-detected browser."""
+        monkeypatch.setenv("BROSH_CDP_URL", "wss://chrome.example.test/lease/demo")
+        cli = BrowserScreenshotCLI()
+        with (
+            patch("platform.system", return_value="Darwin"),
+            patch.object(cli._browser_manager, "is_browser_available", side_effect=lambda app: app == "edge"),
+            patch("urllib.request.urlopen"),
+            patch("brosh.cli.shutil.which", return_value="/usr/bin/pkill"),
+            patch("brosh.cli.subprocess.run") as mock_subprocess,
+        ):
+            assert cli._browser_manager.get_browser_name("", for_capture=True) == "chrome"
+            assert cli.run() == "edge already running on port 9223"
+            assert cli.quit() == "Quit edge"
+        mock_subprocess.assert_called_once()
+        assert "remote-debugging-port=9223" in mock_subprocess.call_args.args[0]
 
     @patch("platformdirs.user_pictures_dir")
     def test_cli_output_directory_handling(self, mock_user_pictures_dir: MagicMock, temp_output_dir: Path) -> None:
